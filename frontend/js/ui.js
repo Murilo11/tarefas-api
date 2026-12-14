@@ -168,11 +168,17 @@ export function aplicarConclusao(tarefa) {
   campo.setAttribute("aria-label", `Tarefa concluída: ${tarefa.titulo}`);
   item.classList.add("tarefa--concluida");
   anunciar("Tarefa concluída.");
+
+  // O campo desabilitado perde o foco; leva o teclado para o próximo item.
+  focoVizinho(item).focus();
 }
 
 export async function animarSaida(id) {
   const item = itemPorId(id);
   if (!item) return;
+
+  // Calcula o destino do foco antes de remover o item da página.
+  const destino = focoVizinho(item);
 
   if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
     item.classList.add("tarefa--saindo");
@@ -180,6 +186,7 @@ export async function animarSaida(id) {
   }
 
   item.remove();
+  destino.focus();
 }
 
 export function restaurarExcluir(botao) {
@@ -252,6 +259,31 @@ function criarItem(tarefa) {
 
 function itemPorId(id) {
   return el.lista.querySelector(`.tarefa[data-id="${CSS.escape(String(id))}"]`);
+}
+
+function elementoFocavel(item) {
+  return (
+    item.querySelector(".tarefa__campo:not([disabled])") ??
+    item.querySelector(".tarefa__excluir")
+  );
+}
+
+function focoVizinho(item) {
+  let irmao = item.nextElementSibling;
+  while (irmao) {
+    const alvo = elementoFocavel(irmao);
+    if (alvo) return alvo;
+    irmao = irmao.nextElementSibling;
+  }
+
+  irmao = item.previousElementSibling;
+  while (irmao) {
+    const alvo = elementoFocavel(irmao);
+    if (alvo) return alvo;
+    irmao = irmao.previousElementSibling;
+  }
+
+  return el.campo;
 }
 
 function tituloDoItem(botao) {
