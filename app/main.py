@@ -3,7 +3,7 @@ from typing import Annotated
 
 from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, StringConstraints
 from sqlalchemy.orm import Session
 
 from app.database import Base, engine, get_db
@@ -38,11 +38,19 @@ async def adicionar_cabecalhos_de_seguranca(request: Request, call_next):
     resposta = await call_next(request)
     resposta.headers["X-Content-Type-Options"] = "nosniff"
     resposta.headers["Cross-Origin-Resource-Policy"] = "cross-origin"
+    resposta.headers["Referrer-Policy"] = "no-referrer"
+    resposta.headers["X-Frame-Options"] = "DENY"
     return resposta
 
 
+Titulo = Annotated[
+    str,
+    StringConstraints(strip_whitespace=True, min_length=1, max_length=200),
+]
+
+
 class TarefaEntrada(BaseModel):
-    titulo: str = Field(min_length=1)
+    titulo: Titulo
 
 
 class TarefaSaida(BaseModel):
@@ -53,13 +61,18 @@ class TarefaSaida(BaseModel):
     concluida: bool = False
 
 
+@app.get("/health")
+def health() -> dict[str, str]:
+    return {"status": "ok"}
+
+
 @app.get("/tarefas")
-def listar(db:Annotated [Session,Depends(get_db)]) -> list[TarefaSaida]:
+def listar(db: Annotated[Session, Depends(get_db)]) -> list[TarefaSaida]:
     return db.query(Tarefa).all()
 
 
 @app.post("/tarefas", status_code=201)
-def criar(dados: TarefaEntrada, db: Annotated [Session, Depends(get_db)]) -> TarefaSaida:
+def criar(dados: TarefaEntrada, db: Annotated[Session, Depends(get_db)]) -> TarefaSaida:
     tarefa = Tarefa(titulo=dados.titulo)
     db.add(tarefa)
     db.commit()
@@ -68,7 +81,7 @@ def criar(dados: TarefaEntrada, db: Annotated [Session, Depends(get_db)]) -> Tar
 
 
 @app.patch("/tarefas/{tarefa_id}/concluir")
-def concluir(tarefa_id: int, db: Annotated [Session, Depends(get_db)]) -> TarefaSaida:
+def concluir(tarefa_id: int, db: Annotated[Session, Depends(get_db)]) -> TarefaSaida:
     tarefa = db.get(Tarefa, tarefa_id)
     if tarefa is None:
         raise HTTPException(status_code=404, detail="Tarefa não encontrada")
@@ -80,7 +93,7 @@ def concluir(tarefa_id: int, db: Annotated [Session, Depends(get_db)]) -> Tarefa
 
 
 @app.delete("/tarefas/{tarefa_id}", status_code=204)
-def deletar(tarefa_id: int, db: Annotated [Session, Depends(get_db)]) -> None:
+def deletar(tarefa_id: int, db: Annotated[Session, Depends(get_db)]) -> None:
     tarefa = db.get(Tarefa, tarefa_id)
     if tarefa is None:
         raise HTTPException(status_code=404, detail="Tarefa não encontrada")

@@ -22,10 +22,12 @@ def client(tmp_path):
             db.close()
 
     app.dependency_overrides[get_db] = override_get_db
-    with TestClient(app) as test_client:
-        yield test_client
-    app.dependency_overrides.clear()
-
+    try:
+        with TestClient(app) as test_client:
+            yield test_client
+    finally:
+        app.dependency_overrides.clear()
+        engine.dispose()
 
 
 def test_listar_tarefas_quando_vazio_retorna_lista_vazia(client):
@@ -33,6 +35,13 @@ def test_listar_tarefas_quando_vazio_retorna_lista_vazia(client):
 
     assert resposta.status_code == 200
     assert resposta.json() == []
+
+
+def test_health_retorna_ok(client):
+    resposta = client.get("/health")
+
+    assert resposta.status_code == 200
+    assert resposta.json() == {"status": "ok"}
 
 
 def test_criar_tarefa_retorna_201_com_id_um_e_nao_concluida(client):
@@ -57,6 +66,25 @@ def test_criar_tarefa_com_titulo_vazio_retorna_422(client):
     resposta = client.post("/tarefas", json={"titulo": ""})
 
     assert resposta.status_code == 422
+
+
+def test_criar_tarefa_com_titulo_so_espacos_retorna_422(client):
+    resposta = client.post("/tarefas", json={"titulo": "   "})
+
+    assert resposta.status_code == 422
+
+
+def test_criar_tarefa_com_titulo_acima_do_limite_retorna_422(client):
+    resposta = client.post("/tarefas", json={"titulo": "a" * 201})
+
+    assert resposta.status_code == 422
+
+
+def test_criar_tarefa_remove_espacos_das_bordas_do_titulo(client):
+    resposta = client.post("/tarefas", json={"titulo": "  estudar  "})
+
+    assert resposta.status_code == 201
+    assert resposta.json()["titulo"] == "estudar"
 
 
 def test_concluir_tarefa_existente_retorna_concluida(client):
@@ -130,9 +158,7 @@ def test_cors_preflight_com_origem_permitida_retorna_200(client):
 
 
 def test_cors_origem_nao_permitida_nao_retorna_cabecalho(client):
-    resposta = client.get(
-        "/tarefas", headers={"Origin": "https://site-qualquer.com"}
-    )
+    resposta = client.get("/tarefas", headers={"Origin": "https://site-qualquer.com"})
 
     assert resposta.status_code == 200
     assert "access-control-allow-origin" not in resposta.headers
@@ -144,6 +170,8 @@ def test_cabecalhos_de_seguranca_em_resposta_de_sucesso(client):
     assert resposta.status_code == 200
     assert resposta.headers["x-content-type-options"] == "nosniff"
     assert resposta.headers["cross-origin-resource-policy"] == "cross-origin"
+    assert resposta.headers["referrer-policy"] == "no-referrer"
+    assert resposta.headers["x-frame-options"] == "DENY"
 
 
 def test_cabecalhos_de_seguranca_em_resposta_de_erro(client):
@@ -152,3 +180,5 @@ def test_cabecalhos_de_seguranca_em_resposta_de_erro(client):
     assert resposta.status_code == 404
     assert resposta.headers["x-content-type-options"] == "nosniff"
     assert resposta.headers["cross-origin-resource-policy"] == "cross-origin"
+    assert resposta.headers["referrer-policy"] == "no-referrer"
+    assert resposta.headers["x-frame-options"] == "DENY"

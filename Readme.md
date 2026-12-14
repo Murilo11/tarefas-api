@@ -1,4 +1,4 @@
-    # Rascunho
+# Rascunho
 
 Lista de tarefas com cara de página de caderno: uma API em FastAPI e um front-end em HTML, CSS e JavaScript puros, sem frameworks.
 
@@ -19,7 +19,7 @@ O projeto também serve de exercício de fluxo de trabalho: todo o código passo
 | Parte | Tecnologias |
 |---|---|
 | API | Python, FastAPI, Pydantic, Uvicorn, SQLAlchemy, SQLite |
-| Testes e qualidade | pytest, httpx, ruff |
+| Testes e qualidade | pytest, pytest-cov, httpx, ruff |
 | Front-end | HTML, CSS e JavaScript (ES Modules), sem dependências |
 | Integração contínua | GitHub Actions |
 
@@ -73,16 +73,18 @@ A URL da API usada pelo front-end fica em um único lugar: `frontend/js/config.j
 ## Testes e qualidade
 
 ```bash
-pytest -v
+pytest -v --cov=app --cov-report=term-missing
 ruff check .
+ruff format --check .
 ```
 
-Os 11 testes cobrem as quatro rotas (casos de sucesso e os erros 404 e 422) e o comportamento do CORS.
+Os 18 testes cobrem as rotas de tarefas (casos de sucesso e os erros 404 e 422), o endpoint `/health`, a validação do título (vazio, só espaços e acima de 200 caracteres) e o comportamento do CORS e dos cabeçalhos de segurança.
 
 ## API
 
 | Método | Rota | Descrição | Resposta de sucesso | Erros |
 |---|---|---|---|---|
+| GET | `/health` | Verifica se a API está no ar | 200 | n/a |
 | GET | `/tarefas` | Lista as tarefas | 200 | n/a |
 | POST | `/tarefas` | Cria uma tarefa | 201 | 422 (título vazio) |
 | PATCH | `/tarefas/{tarefa_id}/concluir` | Marca como concluída | 200 | 404 |
@@ -101,9 +103,11 @@ Para criar uma tarefa, envie `{ "titulo": "Estudar" }`. O `id` e o campo `conclu
 ```
 tarefas-api/
 ├── app/                    # API FastAPI
-│   └── main.py             # modelos, rotas e configuração de CORS
+│   ├── main.py             # rotas, schemas e configuração do app
+│   ├── models.py           # modelo Tarefa (SQLAlchemy)
+│   └── database.py         # engine, sessão e dependência get_db
 ├── tests/
-│   └── test_main.py        # testes das rotas e do CORS
+│   └── test_main.py        # testes das rotas, validação, CORS e cabeçalhos
 ├── frontend/               # interface (HTML, CSS e JS puros)
 │   ├── index.html
 │   ├── css/style.css
@@ -115,6 +119,7 @@ tarefas-api/
 │       └── theme.js        # tema claro e escuro
 ├── .github/workflows/
 │   └── ci.yml              # pipeline de CI
+├── plan-melhorias.md       # plano de evolução do projeto
 ├── pytest.ini
 ├── requirements.txt        # dependências da API
 └── requirements-dev.txt    # dependências de desenvolvimento e testes
@@ -129,8 +134,8 @@ A pipeline (`.github/workflows/ci.yml`) roda no GitHub Actions a cada push e a c
 1. Baixa o código
 2. Configura o Python 3.13, com cache do pip
 3. Instala as dependências de `requirements-dev.txt`
-4. Roda o linter (`ruff check .`)
-5. Roda os testes (`pytest -v`)
+4. Roda o linter (`ruff check .`) e a checagem de formatação (`ruff format --check .`)
+5. Roda os testes com cobertura (`pytest -v --cov=app`)
 
 O job `front` verifica a sintaxe dos arquivos JavaScript, e os jobs `sast` e `dast` fazem as verificações de segurança descritas abaixo.
 
@@ -154,7 +159,7 @@ O OWASP ZAP API Scan usa a especificação OpenAPI gerada pelo FastAPI para desc
 
 Os testes rodam apenas contra a API iniciada no runner do GitHub Actions, em ambiente isolado e descartável, sem apontar para a API de produção nem usar dados reais. O relatório do ZAP fica disponível como artefato da execução, com o nome `zap-api-scan`, na página da execução em **Actions**.
 
-Para atender aos alertas de cabeçalhos do ZAP, a API envia `X-Content-Type-Options: nosniff` e `Cross-Origin-Resource-Policy: cross-origin` em todas as respostas.
+Para atender aos alertas de cabeçalhos do ZAP, a API envia `X-Content-Type-Options: nosniff`, `Cross-Origin-Resource-Policy: cross-origin`, `Referrer-Policy: no-referrer` e `X-Frame-Options: DENY` em todas as respostas.
 
 ### Integração com o deploy
 
@@ -174,10 +179,12 @@ feature/*  ->  develop  ->  main
 
 - A API não permite desmarcar nem editar uma tarefa, então a interface também não oferece isso.
 - Não há autenticação nem usuários.
+- Em produção, o SQLite depende do disco do Render; no plano gratuito o disco é efêmero, então um redeploy pode apagar os dados. A migração para Postgres está planejada na fase 1 de `plan-melhorias.md`.
 
 ## Próximos passos
 
 - Permitir editar e desmarcar tarefas
+- Seguir o roadmap de `plan-melhorias.md`
 
 ## Autor
 

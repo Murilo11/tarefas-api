@@ -3,9 +3,7 @@
 __pycache__/
 .pytest_cache/
 .ruff_cache/
-<<<<<<<<< Temporary merge branch 1
 *.db
-=========
-tarefas.db
+.coverage
+htmlcov/
 plan.md
->>>>>>>>> Temporary merge branch 2
