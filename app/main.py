@@ -4,6 +4,7 @@ from typing import Annotated
 from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, ConfigDict, StringConstraints, model_validator
+from sqlalchemy import delete, update
 from sqlalchemy.orm import Session
 
 from app.database import Base, engine, get_db
@@ -95,44 +96,40 @@ def criar(dados: TarefaEntrada, db: Annotated[Session, Depends(get_db)]) -> Tare
     return tarefa
 
 
+def _atualizar_tarefa(db: Session, tarefa_id: int, campos: dict[str, object]) -> Tarefa:
+    resultado = db.execute(
+        update(Tarefa).where(Tarefa.id == tarefa_id).values(**campos)
+    )
+    if resultado.rowcount == 0:
+        db.rollback()
+        raise HTTPException(status_code=404, detail="Tarefa não encontrada")
+
+    db.commit()
+    tarefa = db.get(Tarefa, tarefa_id)
+    if tarefa is None:
+        raise HTTPException(status_code=404, detail="Tarefa não encontrada")
+    return tarefa
+
+
 @app.patch("/tarefas/{tarefa_id}")
 def atualizar(
     tarefa_id: int,
     dados: TarefaAtualizacao,
     db: Annotated[Session, Depends(get_db)],
 ) -> TarefaSaida:
-    tarefa = db.get(Tarefa, tarefa_id)
-    if tarefa is None:
-        raise HTTPException(status_code=404, detail="Tarefa não encontrada")
-
-    campos = dados.model_dump(exclude_unset=True)
-    if "titulo" in campos:
-        tarefa.titulo = campos["titulo"]
-    if "concluida" in campos:
-        tarefa.concluida = campos["concluida"]
-
-    db.commit()
-    db.refresh(tarefa)
-    return tarefa
+    return _atualizar_tarefa(db, tarefa_id, dados.model_dump(exclude_unset=True))
 
 
 @app.patch("/tarefas/{tarefa_id}/concluir", deprecated=True)
 def concluir(tarefa_id: int, db: Annotated[Session, Depends(get_db)]) -> TarefaSaida:
-    tarefa = db.get(Tarefa, tarefa_id)
-    if tarefa is None:
-        raise HTTPException(status_code=404, detail="Tarefa não encontrada")
-
-    tarefa.concluida = True
-    db.commit()
-    db.refresh(tarefa)
-    return tarefa
+    return _atualizar_tarefa(db, tarefa_id, {"concluida": True})
 
 
 @app.delete("/tarefas/{tarefa_id}", status_code=204)
 def deletar(tarefa_id: int, db: Annotated[Session, Depends(get_db)]) -> None:
-    tarefa = db.get(Tarefa, tarefa_id)
-    if tarefa is None:
+    resultado = db.execute(delete(Tarefa).where(Tarefa.id == tarefa_id))
+    if resultado.rowcount == 0:
+        db.rollback()
         raise HTTPException(status_code=404, detail="Tarefa não encontrada")
 
-    db.delete(tarefa)
     db.commit()
