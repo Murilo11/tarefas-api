@@ -108,8 +108,22 @@
           </svg>
         </button>
       </span>
-      <span class="tarefa__texto"><span class="tarefa__titulo"></span></span>
-      <button class="tarefa__excluir" type="button">Excluir</button>
+      <span class="tarefa__texto">
+        <span class="tarefa__titulo"></span>
+        <input
+          class="tarefa__entrada"
+          type="text"
+          maxlength="200"
+          autocomplete="off"
+          aria-label="Novo título da tarefa"
+          hidden>
+      </span>
+      <span class="tarefa__acoes">
+        <button class="tarefa__editar" type="button">Editar</button>
+        <button class="tarefa__salvar" type="button" hidden>Salvar</button>
+        <button class="tarefa__cancelar" type="button" hidden>Cancelar</button>
+        <button class="tarefa__excluir" type="button">Excluir</button>
+      </span>
     </li>
   </template>
 

@@ -87,8 +87,8 @@ export function criarTarefa(titulo) {
   return requisitar("/tarefas", { metodo: "POST", corpo: { titulo } });
 }
 
-export function concluirTarefa(id) {
-  return requisitar(`/tarefas/${encodeURIComponent(id)}/concluir`, { metodo: "PATCH" });
+export function atualizarTarefa(id, dados) {
+  return requisitar(`/tarefas/${encodeURIComponent(id)}`, { metodo: "PATCH", corpo: dados });
 }
 
 export async function excluirTarefa(id) {

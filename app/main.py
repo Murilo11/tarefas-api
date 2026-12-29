@@ -3,7 +3,7 @@ from typing import Annotated
 
 from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
-from pydantic import BaseModel, ConfigDict, StringConstraints
+from pydantic import BaseModel, ConfigDict, StringConstraints, model_validator
 from sqlalchemy.orm import Session
 
 from app.database import Base, engine, get_db
@@ -53,6 +53,21 @@ class TarefaEntrada(BaseModel):
     titulo: Titulo
 
 
+class TarefaAtualizacao(BaseModel):
+    titulo: Titulo | None = None
+    concluida: bool | None = None
+
+    @model_validator(mode="after")
+    def validar_campos(self) -> "TarefaAtualizacao":
+        if not self.model_fields_set:
+            raise ValueError("Informe ao menos um campo: titulo ou concluida")
+        if "titulo" in self.model_fields_set and self.titulo is None:
+            raise ValueError("titulo não pode ser nulo")
+        if "concluida" in self.model_fields_set and self.concluida is None:
+            raise ValueError("concluida não pode ser nulo")
+        return self
+
+
 class TarefaSaida(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -80,7 +95,28 @@ def criar(dados: TarefaEntrada, db: Annotated[Session, Depends(get_db)]) -> Tare
     return tarefa
 
 
-@app.patch("/tarefas/{tarefa_id}/concluir")
+@app.patch("/tarefas/{tarefa_id}")
+def atualizar(
+    tarefa_id: int,
+    dados: TarefaAtualizacao,
+    db: Annotated[Session, Depends(get_db)],
+) -> TarefaSaida:
+    tarefa = db.get(Tarefa, tarefa_id)
+    if tarefa is None:
+        raise HTTPException(status_code=404, detail="Tarefa não encontrada")
+
+    campos = dados.model_dump(exclude_unset=True)
+    if "titulo" in campos:
+        tarefa.titulo = campos["titulo"]
+    if "concluida" in campos:
+        tarefa.concluida = campos["concluida"]
+
+    db.commit()
+    db.refresh(tarefa)
+    return tarefa
+
+
+@app.patch("/tarefas/{tarefa_id}/concluir", deprecated=True)
 def concluir(tarefa_id: int, db: Annotated[Session, Depends(get_db)]) -> TarefaSaida:
     tarefa = db.get(Tarefa, tarefa_id)
     if tarefa is None:

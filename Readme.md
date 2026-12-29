@@ -8,8 +8,8 @@ O projeto também serve de exercício de fluxo de trabalho: todo o código passo
 
 ## Funcionalidades
 
-- Listar, criar, concluir e excluir tarefas
-- Tarefas concluídas permanecem na lista, com o texto riscado
+- Listar, criar, editar, concluir, desmarcar e excluir tarefas
+- Tarefas concluídas permanecem na lista, com o texto riscado, e podem ser reabertas
 - Tema claro e escuro, com a escolha salva no navegador
 - Estados de carregamento, lista vazia e erro (inclusive quando a API está fora do ar)
 - Interface responsiva e navegável por teclado
@@ -78,7 +78,7 @@ ruff check .
 ruff format --check .
 ```
 
-Os 18 testes cobrem as rotas de tarefas (casos de sucesso e os erros 404 e 422), o endpoint `/health`, a validação do título (vazio, só espaços e acima de 200 caracteres) e o comportamento do CORS e dos cabeçalhos de segurança.
+Os 30 testes cobrem as rotas de tarefas (casos de sucesso e os erros 404 e 422), incluindo edição de título e marcação/desmarcação de conclusão, o endpoint `/health`, a validação do título (vazio, só espaços e acima de 200 caracteres) e o comportamento do CORS e dos cabeçalhos de segurança.
 
 ## API
 
@@ -87,7 +87,8 @@ Os 18 testes cobrem as rotas de tarefas (casos de sucesso e os erros 404 e 422),
 | GET | `/health` | Verifica se a API está no ar | 200 | n/a |
 | GET | `/tarefas` | Lista as tarefas | 200 | n/a |
 | POST | `/tarefas` | Cria uma tarefa | 201 | 422 (título vazio) |
-| PATCH | `/tarefas/{tarefa_id}/concluir` | Marca como concluída | 200 | 404 |
+| PATCH | `/tarefas/{tarefa_id}` | Edita o título e/ou marca como concluída ou não | 200 | 404, 422 |
+| PATCH | `/tarefas/{tarefa_id}/concluir` | Marca como concluída (rota antiga, mantida por compatibilidade) | 200 | 404 |
 | DELETE | `/tarefas/{tarefa_id}` | Exclui a tarefa | 204 | 404 |
 
 Formato de uma tarefa:
@@ -97,6 +98,8 @@ Formato de uma tarefa:
 ```
 
 Para criar uma tarefa, envie `{ "titulo": "Estudar" }`. O `id` e o campo `concluida` são definidos pela API.
+
+Para atualizar uma tarefa, envie ao menos um dos campos em `PATCH /tarefas/{tarefa_id}`: `{ "titulo": "Revisar" }`, `{ "concluida": false }` ou os dois juntos.
 
 ## Estrutura do projeto
 
@@ -177,13 +180,11 @@ feature/*  ->  develop  ->  main
 
 ## Limitações conhecidas
 
-- A API não permite desmarcar nem editar uma tarefa, então a interface também não oferece isso.
 - Não há autenticação nem usuários.
 - Em produção, o SQLite depende do disco do Render; no plano gratuito o disco é efêmero, então um redeploy pode apagar os dados. A migração para Postgres está planejada na fase 1 de `plan-melhorias.md`.
 
 ## Próximos passos
 
-- Permitir editar e desmarcar tarefas
 - Seguir o roadmap de `plan-melhorias.md`
 
 ## Autor

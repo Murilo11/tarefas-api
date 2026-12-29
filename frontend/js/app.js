@@ -49,20 +49,49 @@ async function criar(titulo) {
   }
 }
 
-async function concluir(id, campo) {
+async function alternar(id, concluida, campo) {
+  if (campo.disabled) return;
   campo.disabled = true;
   ui.limparAviso();
 
   try {
-    const atualizada = await api.concluirTarefa(id);
+    const atualizada = await api.atualizarTarefa(id, { concluida });
     const indice = estado.tarefas.findIndex((tarefa) => tarefa.id === id);
     if (indice !== -1) estado.tarefas[indice] = atualizada;
 
-    ui.aplicarConclusao(atualizada);
+    ui.aplicarAtualizacao(
+      atualizada,
+      atualizada.concluida ? "Tarefa concluída." : "Tarefa reaberta.",
+    );
     ui.atualizarResumo(estado.tarefas);
   } catch (erro) {
-    campo.setAttribute("aria-checked", "false");
-    campo.disabled = false;
+    if (erro?.tipo === "nao_encontrada") {
+      await carregarTarefas();
+      ui.mostrarAviso("Essa tarefa não está mais aqui. Atualizei a lista.");
+    } else {
+      ui.mostrarAviso(mensagemDeErro(erro));
+    }
+  } finally {
+    if (campo.isConnected) {
+      campo.disabled = false;
+      campo.focus();
+    }
+  }
+}
+
+async function editar(id, titulo, item) {
+  ui.limparAviso();
+  ui.definirSalvandoEdicao(item, true);
+
+  try {
+    const atualizada = await api.atualizarTarefa(id, { titulo });
+    const indice = estado.tarefas.findIndex((tarefa) => tarefa.id === id);
+    if (indice !== -1) estado.tarefas[indice] = atualizada;
+
+    ui.aplicarAtualizacao(atualizada, "Tarefa atualizada.");
+    ui.atualizarResumo(estado.tarefas);
+  } catch (erro) {
+    ui.definirSalvandoEdicao(item, false);
 
     if (erro?.tipo === "nao_encontrada") {
       await carregarTarefas();
@@ -105,7 +134,8 @@ async function excluir(id, botao) {
 ui.definirData();
 ui.iniciarInterface({
   aoCriar: criar,
-  aoConcluir: concluir,
+  aoAlternar: alternar,
+  aoEditar: editar,
   aoExcluir: excluir,
   aoTentarNovamente: carregarTarefas,
 });

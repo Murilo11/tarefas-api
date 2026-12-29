@@ -102,6 +102,85 @@ def test_concluir_tarefa_inexistente_retorna_404(client):
     assert resposta.status_code == 404
 
 
+def test_atualizar_titulo_da_tarefa(client):
+    client.post("/tarefas", json={"titulo": "estudar"})
+
+    resposta = client.patch("/tarefas/1", json={"titulo": "estudar pytest"})
+
+    assert resposta.status_code == 200
+    assert resposta.json() == {"id": 1, "titulo": "estudar pytest", "concluida": False}
+
+
+def test_atualizar_titulo_remove_espacos_das_bordas(client):
+    client.post("/tarefas", json={"titulo": "estudar"})
+
+    resposta = client.patch("/tarefas/1", json={"titulo": "  revisar  "})
+
+    assert resposta.status_code == 200
+    assert resposta.json()["titulo"] == "revisar"
+
+
+def test_desmarcar_tarefa_concluida(client):
+    client.post("/tarefas", json={"titulo": "estudar"})
+    client.patch("/tarefas/1/concluir")
+
+    resposta = client.patch("/tarefas/1", json={"concluida": False})
+
+    assert resposta.status_code == 200
+    assert resposta.json() == {"id": 1, "titulo": "estudar", "concluida": False}
+
+
+def test_atualizar_titulo_e_conclusao_juntos(client):
+    client.post("/tarefas", json={"titulo": "estudar"})
+
+    resposta = client.patch(
+        "/tarefas/1", json={"titulo": "estudar FastAPI", "concluida": True}
+    )
+
+    assert resposta.status_code == 200
+    assert resposta.json() == {
+        "id": 1,
+        "titulo": "estudar FastAPI",
+        "concluida": True,
+    }
+
+
+def test_atualizar_tarefa_inexistente_retorna_404(client):
+    resposta = client.patch("/tarefas/999", json={"titulo": "estudar"})
+
+    assert resposta.status_code == 404
+
+
+def test_atualizar_tarefa_sem_campos_retorna_422(client):
+    client.post("/tarefas", json={"titulo": "estudar"})
+
+    resposta = client.patch("/tarefas/1", json={})
+
+    assert resposta.status_code == 422
+
+
+@pytest.mark.parametrize(
+    "corpo",
+    [
+        {"titulo": None},
+        {"concluida": None},
+        {"titulo": ""},
+        {"titulo": "   "},
+        {"titulo": "a" * 201},
+        {"concluida": "talvez"},
+    ],
+)
+def test_atualizar_tarefa_com_corpo_invalido_retorna_422(client, corpo):
+    client.post("/tarefas", json={"titulo": "estudar"})
+
+    resposta = client.patch("/tarefas/1", json=corpo)
+
+    assert resposta.status_code == 422
+    assert client.get("/tarefas").json() == [
+        {"id": 1, "titulo": "estudar", "concluida": False}
+    ]
+
+
 def test_deletar_tarefa_existente_remove_da_listagem(client):
     client.post("/tarefas", json={"titulo": "estudar pytest"})
 
