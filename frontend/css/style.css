@@ -427,7 +427,32 @@ input {
   background-size: 100% 1px;
 }
 
-.tarefa__excluir {
+.tarefa__entrada {
+  width: 100%;
+  min-width: 0;
+  height: var(--ritmo);
+  padding: 0 2px;
+  border: 0;
+  border-bottom: 1px solid var(--oliva);
+  border-radius: 0;
+  background: transparent;
+  color: var(--tinta);
+  font-size: 17px;
+}
+
+.tarefa__entrada:focus {
+  outline: none;
+  box-shadow: 0 1px 0 0 var(--oliva);
+}
+
+.tarefa__acoes {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: var(--ritmo);
+}
+
+.tarefa__acoes button {
   height: var(--ritmo);
   padding: 0 2px;
   border: 0;
@@ -436,6 +461,19 @@ input {
   font-size: 13px;
   cursor: pointer;
   transition: color var(--troca);
+}
+
+.tarefa__editar:hover,
+.tarefa__salvar:hover {
+  color: var(--oliva);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.tarefa__cancelar:hover {
+  color: var(--tinta);
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 
 .tarefa__excluir:hover {
@@ -449,7 +487,7 @@ input {
   font-weight: 600;
 }
 
-.tarefa__excluir:disabled {
+.tarefa__acoes button:disabled {
   cursor: wait;
   opacity: 0.6;
 }
@@ -569,8 +607,16 @@ input {
     column-gap: 8px;
   }
 
-  .tarefa__excluir {
-    min-width: 52px;
+  .tarefa__entrada {
+    font-size: 16px;
+  }
+
+  .tarefa__acoes {
+    gap: 6px;
+  }
+
+  .tarefa__acoes button {
+    min-width: 44px;
   }
 }
 
