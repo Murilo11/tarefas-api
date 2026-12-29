@@ -158,19 +158,100 @@ export function definirCriando(ativo) {
   el.formulario.setAttribute("aria-busy", String(ativo));
 }
 
-export function aplicarConclusao(tarefa) {
+export function aplicarAtualizacao(tarefa, mensagem = "Tarefa atualizada.") {
   const item = itemPorId(tarefa.id);
   if (!item) return;
 
-  const campo = item.querySelector(".tarefa__campo");
-  campo.setAttribute("aria-checked", "true");
-  campo.disabled = true;
-  campo.setAttribute("aria-label", `Tarefa concluída: ${tarefa.titulo}`);
-  item.classList.add("tarefa--concluida");
-  anunciar("Tarefa concluída.");
+  const estavaEditando = item.classList.contains("tarefa--editando");
+  finalizarEdicao(item);
 
-  // O campo desabilitado perde o foco; leva o teclado para o próximo item.
-  focoVizinho(item).focus();
+  const concluida = Boolean(tarefa.concluida);
+  item.querySelector(".tarefa__titulo").textContent = tarefa.titulo;
+
+  const campo = item.querySelector(".tarefa__campo");
+  campo.setAttribute("aria-checked", String(concluida));
+  campo.setAttribute(
+    "aria-label",
+    concluida
+      ? `Tarefa concluída, marcar como não concluída: ${tarefa.titulo}`
+      : `Concluir tarefa: ${tarefa.titulo}`,
+  );
+  item.classList.toggle("tarefa--concluida", concluida);
+
+  const editar = item.querySelector(".tarefa__editar");
+  editar.setAttribute("aria-label", `Editar tarefa: ${tarefa.titulo}`);
+  item
+    .querySelector(".tarefa__excluir")
+    .setAttribute("aria-label", `Excluir tarefa: ${tarefa.titulo}`);
+
+  anunciar(mensagem);
+  if (estavaEditando) editar.focus();
+}
+
+export function definirSalvandoEdicao(item, ativo) {
+  const entrada = item.querySelector(".tarefa__entrada");
+  const salvar = item.querySelector(".tarefa__salvar");
+  const cancelar = item.querySelector(".tarefa__cancelar");
+
+  entrada.disabled = ativo;
+  salvar.disabled = ativo;
+  cancelar.disabled = ativo;
+  salvar.textContent = ativo ? "Salvando…" : "Salvar";
+}
+
+function iniciarEdicao(item) {
+  limparAviso();
+
+  const titulo = item.querySelector(".tarefa__titulo");
+  const entrada = item.querySelector(".tarefa__entrada");
+  entrada.value = titulo.textContent;
+
+  item.classList.add("tarefa--editando");
+  titulo.hidden = true;
+  entrada.hidden = false;
+  item.querySelector(".tarefa__editar").hidden = true;
+  item.querySelector(".tarefa__excluir").hidden = true;
+  item.querySelector(".tarefa__salvar").hidden = false;
+  item.querySelector(".tarefa__cancelar").hidden = false;
+
+  entrada.focus();
+  entrada.select();
+}
+
+function finalizarEdicao(item) {
+  const entrada = item.querySelector(".tarefa__entrada");
+  const salvar = item.querySelector(".tarefa__salvar");
+
+  definirSalvandoEdicao(item, false);
+  item.classList.remove("tarefa--editando");
+  item.querySelector(".tarefa__titulo").hidden = false;
+  entrada.hidden = true;
+  item.querySelector(".tarefa__editar").hidden = false;
+  item.querySelector(".tarefa__excluir").hidden = false;
+  salvar.hidden = true;
+  item.querySelector(".tarefa__cancelar").hidden = true;
+}
+
+function cancelarEdicao(item) {
+  finalizarEdicao(item);
+  limparAviso();
+  item.querySelector(".tarefa__editar").focus();
+}
+
+function salvarEdicao(item, aoEditar) {
+  const salvar = item.querySelector(".tarefa__salvar");
+  if (salvar.disabled) return;
+
+  const entrada = item.querySelector(".tarefa__entrada");
+  const titulo = entrada.value.trim();
+
+  if (!titulo || titulo.length > 200) {
+    mostrarAviso("O título precisa ter entre 1 e 200 caracteres.");
+    entrada.focus();
+    return;
+  }
+
+  aoEditar(Number(item.dataset.id), titulo, item);
 }
 
 export async function animarSaida(id) {
@@ -196,7 +277,7 @@ export function restaurarExcluir(botao) {
   botao.setAttribute("aria-label", `Excluir tarefa: ${tituloDoItem(botao)}`);
 }
 
-export function iniciarInterface({ aoCriar, aoConcluir, aoExcluir, aoTentarNovamente }) {
+export function iniciarInterface({ aoCriar, aoAlternar, aoEditar, aoExcluir, aoTentarNovamente }) {
   el.formulario.addEventListener("submit", (evento) => {
     evento.preventDefault();
     const titulo = el.campo.value.trim();
@@ -214,22 +295,59 @@ export function iniciarInterface({ aoCriar, aoConcluir, aoExcluir, aoTentarNovam
 
   el.lista.addEventListener("click", (evento) => {
     const campo = evento.target.closest(".tarefa__campo");
-    if (campo && campo.getAttribute("aria-checked") !== "true") {
-      aoConcluir(Number(campo.closest(".tarefa").dataset.id), campo);
+    if (campo) {
+      const item = campo.closest(".tarefa");
+      if (item.classList.contains("tarefa--editando")) return;
+
+      const concluida = campo.getAttribute("aria-checked") !== "true";
+      aoAlternar(Number(item.dataset.id), concluida, campo);
       return;
     }
 
-    const botao = evento.target.closest(".tarefa__excluir");
+    const botao = evento.target.closest("button");
     if (!botao) return;
+    const item = botao.closest(".tarefa");
+    if (!item) return;
+
+    if (botao.classList.contains("tarefa__editar")) {
+      iniciarEdicao(item);
+      return;
+    }
+
+    if (botao.classList.contains("tarefa__cancelar")) {
+      cancelarEdicao(item);
+      return;
+    }
+
+    if (botao.classList.contains("tarefa__salvar")) {
+      salvarEdicao(item, aoEditar);
+      return;
+    }
+
+    if (!botao.classList.contains("tarefa__excluir")) return;
 
     if (botao.dataset.confirmando === "true") {
       cancelarConfirmacao(botao);
       botao.disabled = true;
-      aoExcluir(Number(botao.closest(".tarefa").dataset.id), botao);
+      aoExcluir(Number(item.dataset.id), botao);
       return;
     }
 
     pedirConfirmacao(botao);
+  });
+
+  el.lista.addEventListener("keydown", (evento) => {
+    const entrada = evento.target.closest(".tarefa__entrada");
+    if (!entrada) return;
+
+    const item = entrada.closest(".tarefa");
+    if (evento.key === "Enter") {
+      evento.preventDefault();
+      salvarEdicao(item, aoEditar);
+    } else if (evento.key === "Escape") {
+      evento.preventDefault();
+      cancelarEdicao(item);
+    }
   });
 
   el.botaoTentar.addEventListener("click", () => aoTentarNovamente?.());
@@ -241,15 +359,20 @@ function criarItem(tarefa) {
 
   item.querySelector(".tarefa__titulo").textContent = tarefa.titulo;
 
+  const concluida = Boolean(tarefa.concluida);
   const campo = item.querySelector(".tarefa__campo");
-  campo.setAttribute("aria-checked", String(Boolean(tarefa.concluida)));
-  campo.disabled = Boolean(tarefa.concluida);
+  campo.setAttribute("aria-checked", String(concluida));
   campo.setAttribute(
     "aria-label",
-    tarefa.concluida ? `Tarefa concluída: ${tarefa.titulo}` : `Concluir tarefa: ${tarefa.titulo}`,
+    concluida
+      ? `Tarefa concluída, marcar como não concluída: ${tarefa.titulo}`
+      : `Concluir tarefa: ${tarefa.titulo}`,
   );
 
-  if (tarefa.concluida) item.classList.add("tarefa--concluida");
+  if (concluida) item.classList.add("tarefa--concluida");
+
+  const editar = item.querySelector(".tarefa__editar");
+  editar.setAttribute("aria-label", `Editar tarefa: ${tarefa.titulo}`);
 
   const excluir = item.querySelector(".tarefa__excluir");
   excluir.setAttribute("aria-label", `Excluir tarefa: ${tarefa.titulo}`);
